@@ -1,0 +1,8 @@
+# What the VIper marketplace needs to know about this mod. The version is the one in Cargo.toml.
+id = "mask-toggle"
+dll = "viper_mask_toggle.dll"
+name = "Mask Toggle"
+description = "Hold D-pad left to take your mask, bandana or face wrap off and put it back on, with the game's own animation (upper body only, so you can keep walking; instant in a vehicle). Remembers Jason's and Lucia's last mask separately, even if you took it off in the wardrobe. Your companion's mask follows yours. A tap stays C4 detonate; nothing changes while the phone or C4 is in your hand or during a cutscene. Optional keyboard action: toggle. Settings page in the launcher: D-pad button, hold time, companion, help text, animation and its timing."
+license = "GPL-3.0-or-later"
+ui = "viper_mask_toggle.ui.html"
+abi = 2
