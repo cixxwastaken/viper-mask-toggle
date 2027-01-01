@@ -23,7 +23,7 @@ source = "git+https://github.com/viper-community/viper?rev=4e6f1473ef2384a24f3f5
 
 [[package]]
 name = "viper-mask-toggle"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "viper",
  "viper-rt",

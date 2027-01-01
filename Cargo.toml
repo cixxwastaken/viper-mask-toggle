@@ -1,7 +1,7 @@
 [package]
 name = "viper-mask-toggle"
 description = "Hold D-pad left (or press Ctrl+Shift+M) to take your mask or bandana off and put it back on."
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
