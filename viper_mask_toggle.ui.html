@@ -88,6 +88,17 @@
     </div>
 
     <div class="card">
+      <div class="section-title">Keyboard</div>
+      <div class="grid">
+        <div class="field full">
+          <label for="key">Toggle key</label>
+          <input id="key" type="text" readonly placeholder="Click, then press a key" />
+          <span class="hint">Click the box and press the key or combination (for example Ctrl+Shift+M). It toggles on press. Backspace turns the key off. It also shows in Key Bindings.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="section-title">Mask</div>
       <div class="grid">
         <label class="check field">
@@ -143,7 +154,7 @@
         <div class="field full">
           <label for="controls">Extra game controls</label>
           <input id="controls" type="text" placeholder="INPUT_..." />
-          <span class="hint">Game control names (comma separated) that toggle the same way. Usually empty; a keyboard key can be set in Key Bindings.</span>
+          <span class="hint">Game control names (comma separated) that toggle the same way. Usually empty.</span>
         </div>
         <label class="check field full">
           <input id="trace" type="checkbox" />
@@ -177,6 +188,8 @@
     moving_instant: true,
     trace: false
   };
+  // The keyboard key's default (`[keys] toggle`).
+  const DEFAULT_KEY = "Ctrl+Shift+M";
   const $ = (id) => document.getElementById(id);
   // The file as last loaded: saving keeps every other section and key in it.
   let loaded = {};
@@ -216,8 +229,44 @@
     $("movingRow").style.opacity = anim && $("animFilter").value === "0" ? "1" : "0.5";
     $("padButton").disabled = $("holdMs").disabled = !$("pad").checked;
   }
-  function applyState(mod) {
+  // A key press as VIper writes it ("Ctrl+Shift+M"); null for a modifier alone or an unknown key.
+  const NAMED = {
+    Space: "Space", Enter: "Enter", Tab: "Tab", Pause: "Pause", CapsLock: "CapsLock",
+    PageUp: "PageUp", PageDown: "PageDown", End: "End", Home: "Home", Insert: "Insert", Delete: "Delete",
+    ArrowLeft: "Left", ArrowUp: "Up", ArrowRight: "Right", ArrowDown: "Down"
+  };
+  function chordOf(e) {
+    const c = e.code;
+    let k = null;
+    if (/^Key[A-Z]$/.test(c)) k = c.slice(3);
+    else if (/^Digit[0-9]$/.test(c)) k = c.slice(5);
+    else if (/^F([1-9]|1[0-2])$/.test(c)) k = c;
+    else if (/^Numpad[0-9]$/.test(c)) k = c;
+    else if (NAMED[c]) k = NAMED[c];
+    if (!k) return null;
+    return (e.ctrlKey ? "Ctrl+" : "") + (e.shiftKey ? "Shift+" : "") + (e.altKey ? "Alt+" : "") + k;
+  }
+  $("key").addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !e.ctrlKey && !e.shiftKey && !e.altKey) return;
+    e.preventDefault();
+    if (e.key === "Escape") { $("key").blur(); return; }
+    if (e.key === "Backspace") { $("key").value = "none"; return; }
+    const chord = chordOf(e);
+    if (!chord) return;
+    if (chord === "F1" || chord === "F4" || chord === "M") {
+      // F1: VIctory's overlay; F4 / M: the VIper Trainer.
+      const st = $("status");
+      st.textContent = `${chord} is reserved; pick another key.`;
+      st.className = "status";
+      return;
+    }
+    $("key").value = chord;
+  });
+  function applyState(mod, keys) {
     mod = mod || {};
+    keys = keys || {};
+    const key = keys.toggle !== undefined ? String(keys.toggle).trim() : DEFAULT_KEY;
+    $("key").value = key === "" ? "none" : key;
     $("pad").checked = bool(mod.pad, DEFAULTS.pad);
     pick($("padButton"), mod.pad_button, DEFAULTS.pad_button);
     $("holdMs").value = String(num(mod.hold_ms, DEFAULTS.hold_ms, 0, 1000));
@@ -255,6 +304,7 @@
   $("saveBtn").addEventListener("click", () => {
     const out = Object.assign({}, loaded);
     out.mod = Object.assign({}, loaded.mod || {}, collectMod());
+    out.keys = Object.assign({}, loaded.keys || {}, { toggle: $("key").value.trim() || "none" });
     window.viperMod.saveParsed(out);
     const st = $("status");
     st.textContent = "Saved. Applies the next time the game starts.";
@@ -264,11 +314,11 @@
       st.className = "status";
     }, 2600);
   });
-  $("resetBtn").addEventListener("click", () => applyState(DEFAULTS));
-  applyState(DEFAULTS);
+  $("resetBtn").addEventListener("click", () => applyState(DEFAULTS, {}));
+  applyState(DEFAULTS, {});
   window.viperMod.onConfig((_raw, parsed) => {
     loaded = parsed || {};
-    applyState(loaded.mod);
+    applyState(loaded.mod, loaded.keys);
   });
 </script>
 </body>

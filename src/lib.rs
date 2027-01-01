@@ -1,5 +1,5 @@
-//! Mask Toggle: holding D-pad left takes the player's mask / bandana / face wrap off, and puts it
-//! back on. A tap stays the game's own (C4 detonate).
+//! Mask Toggle: holding D-pad left (or pressing Ctrl+Shift+M) takes the player's mask / bandana /
+//! face wrap off, and puts it back on. A tap of D-pad left stays the game's own (C4 detonate).
 //!
 //! The mod remembers the last face covering it took off, for each character (Jason's and Lucia's
 //! separately), and keeps it: a press with nothing on the face puts that one on, after a restart
@@ -9,7 +9,11 @@
 //! | Action   | Default            | What it does                                   |
 //! |----------|--------------------|------------------------------------------------|
 //! | (pad)    | hold D-pad left    | takes the face covering off / puts it back on  |
-//! | `toggle` | unbound (keyboard) | the same, for a key bound in Key Bindings      |
+//! | `toggle` | Ctrl+Shift+M       | the same, from the keyboard (on press)         |
+//!
+//! The keyboard key fires on press (no hold: C4 detonate isn't on it); rebind it as
+//! `[keys] toggle = "..."` (the settings page or Key Bindings), `"none"` to turn it off. It is read
+//! with VIper's own hotkeys, so it costs nothing extra.
 //!
 //! Nothing changes while the phone or C4 is in the player's hand, during a cutscene, or while a mod
 //! menu is open (checked when a hold starts and when it completes).
@@ -60,7 +64,7 @@ use core::fmt::Write as _;
 use viper::appearance::{Item, Outfit};
 use viper::controls::{self, Control};
 use viper::pad::{self, PadButton};
-use viper::{Flow, Game, Mod, Ped, Result, ScriptHandle};
+use viper::{Chord, Flow, Game, Key, Mod, Ped, Result, ScriptHandle};
 
 viper::register!(register);
 // No menu: the launcher gives the mod no menu key (none of F5-F12) and lists no menu row.
@@ -76,6 +80,8 @@ const POLL_MS: u64 = 50;
 const STORE_PREFIX: &str = "mask.";
 /// How long the button is held by default (a tap is the game's C4 detonate).
 const DEFAULT_HOLD_MS: u64 = 400;
+/// The keyboard key's name in messages, when the player kept the default.
+const DEFAULT_KEY: &str = "Ctrl+Shift+M";
 /// How long a clip set may take to stream in before the change goes ahead without it.
 const ANIM_LOAD_TIMEOUT_MS: u64 = 2500;
 // The clip set stays loaded once requested (one small clip set): reloading it after an idle
@@ -132,6 +138,8 @@ struct State {
     pad: Option<PadButton>,
     controls: Vec<Control>,
     messages: bool,
+    /// How the help text names the controls ("hold D-pad left or press Ctrl+Shift+M").
+    how: String,
     companion: bool,
     hold_ms: u64,
     /// When the current hold started (`None`: the button is up).
@@ -157,7 +165,7 @@ fn phase_setting(m: &Mod, key: &str, default: f32) -> f32 {
 
 fn register(m: &mut Mod) {
     m.author("cixxwastaken")
-        .description("Hold D-pad left to take the mask or bandana off and put it back on");
+        .description("Hold D-pad left or press Ctrl+Shift+M to take the mask or bandana off and put it back on");
 
     let names: String = m.setting("controls").unwrap_or("").into();
     let controls: Vec<Control> = names
@@ -178,6 +186,19 @@ fn register(m: &mut Mod) {
     let use_pad = m.setting_bool("pad").unwrap_or(true);
     let pad_button = use_pad.then_some(button);
 
+    // The player's keyboard key ("none": no key).
+    let key: String = match m.key_setting("toggle").map(str::trim) {
+        None => DEFAULT_KEY.into(),
+        Some(k) if k.is_empty() || k.eq_ignore_ascii_case("none") => String::new(),
+        Some(k) => k.into(),
+    };
+    let how = match (pad_button, key.is_empty()) {
+        (Some(b), false) => format!("hold D-pad {} or press {key}", pad_name(b)),
+        (Some(b), true) => format!("hold D-pad {}", pad_name(b)),
+        (None, false) => format!("press {key}"),
+        (None, true) => String::from("use the toggle"),
+    };
+
     let anim = m.setting_bool("anim").unwrap_or(true).then(|| AnimSettings {
         swap_on: phase_setting(m, "swap_on", 0.2),
         swap_off: phase_setting(m, "swap_off", 0.42),
@@ -190,6 +211,7 @@ fn register(m: &mut Mod) {
         pad: pad_button,
         controls,
         messages,
+        how,
         companion,
         hold_ms,
         down_since: None,
@@ -202,7 +224,7 @@ fn register(m: &mut Mod) {
     }));
 
     let s = st.clone();
-    m.unbound_action("toggle", move |g| {
+    m.action("toggle", Chord::new(Key::M).ctrl().shift(), move |g| {
         if let Some(why) = blocked(g, &s) {
             viper::log!("mask toggle: ignored ({why})");
             return Ok(());
@@ -213,7 +235,7 @@ fn register(m: &mut Mod) {
     let s = st.clone();
     m.on_start(move |g| {
         let seen = if pad::read_game_devices().is_some() { "connected" } else { "none connected yet" };
-        viper::log!("mask toggle: pad={use_pad} button={button:?} hold={hold_ms} ms ({seen}) controls={names} companion={companion}");
+        viper::log!("mask toggle: pad={use_pad} button={button:?} hold={hold_ms} ms ({seen}) key={} controls={names} companion={companion}", s.borrow().how);
         if !use_pad && s.borrow().controls.is_empty() {
             return Ok(());
         }
@@ -374,7 +396,8 @@ fn toggle(g: &Game<'_>, st: &Rc<RefCell<State>>) -> Result<()> {
     } else {
         let items = saved(g, &key);
         if items.is_empty() {
-            say(g, st, "No mask saved for this character yet: wear one, then hold D-pad left to take it off. It's remembered.");
+            let text = format!("No mask saved for this character yet: wear one, then {} to take it off. It's remembered.", st.borrow().how);
+            say(g, st, &text);
             return Ok(());
         }
         Kind::PutOn(items)
@@ -568,6 +591,15 @@ fn toggle(g: &Game<'_>, st: &Rc<RefCell<State>>) -> Result<()> {
         Ok(())
     });
     Ok(())
+}
+
+fn pad_name(b: PadButton) -> &'static str {
+    match b {
+        PadButton::Up => "up",
+        PadButton::Down => "down",
+        PadButton::Right => "right",
+        _ => "left",
+    }
 }
 
 fn kind_of(s: &State, hash: u32) -> Option<u32> {

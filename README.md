@@ -1,7 +1,7 @@
 # Mask Toggle
 
-A [VIper](https://github.com/viper-community/viper) mod for GTA VI: hold D-pad left to take your
-mask, bandana or face wrap off and put it back on.
+A [VIper](https://github.com/viper-community/viper) mod for GTA VI: hold D-pad left, or press
+Ctrl+Shift+M on the keyboard, to take your mask, bandana or face wrap off and put it back on.
 
 - On foot it plays the game's own mask / bandana animation on the head, neck and right arm only,
   so you can keep walking; in a vehicle the change is instant.
@@ -9,6 +9,8 @@ mask, bandana or face wrap off and put it back on.
 - It remembers each character's last mask (Jason's and Lucia's separately), after a restart too,
   even if you took it off in the wardrobe.
 - Your companion (the other protagonist, nearby) takes their mask off and puts it on with yours.
+- On the keyboard the key works on press (no hold needed). Change it on the mod's settings page
+  or in Key Bindings (`[keys] toggle`; `"none"` turns it off).
 - A tap stays the game's own (D-pad left is C4 detonate). Nothing changes while the phone or C4 is
   in your hand, during a cutscene, or while a mod menu is open.
 - No menu, so it takes no F-key; settings are on its page in the launcher's Installed Mods tab
@@ -16,7 +18,8 @@ mask, bandana or face wrap off and put it back on.
 
 ## Cost
 
-A few reads of the game's own pad state every 50 ms; the phone, C4 and cutscene checks run only
+A few reads of the game's own pad state every 50 ms (the keyboard key is read by VIper's own
+hotkeys, at no extra cost); the phone, C4 and cutscene checks run only
 when a hold starts and when it completes. Nothing runs every frame. The wardrobe catalog and the
 weapon list are read once.
 
@@ -36,7 +39,8 @@ weapon list are read once.
 | `moving_instant` | `true` | With the whole-body animation, change instantly while moving |
 | `trace` | `false` | Log the animation's progress after each change |
 
-The keyboard action `toggle` is unbound; bind it in the launcher's Key Bindings tab.
+Keyboard (`[keys]`): `toggle = "Ctrl+Shift+M"` by default; any key or chord VIper accepts, or
+`"none"`.
 
 ## Building
 
